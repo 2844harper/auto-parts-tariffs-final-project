@@ -3,6 +3,8 @@ Python final project on U.S. auto parts tariffs, production costs, and new car p
 
 ## Dashboard
 
+[Open the live dashboard](https://ev-tariff-explorer-2844harper.streamlit.app/)
+
 [Dashboard setup guide](dashboard/README.md) · [Streamlit app source](dashboard/app.py)
 
 EV Tariff Explorer shows monthly U.S. import shares and effective duty rates
@@ -10,8 +12,8 @@ for EV parts. The Battery demo estimates how an added tariff could affect
 automaker costs and the price a buyer pays over time. It uses national trade
 data and illustrative assumptions for a U.S.-assembled EV.
 
-The demo currently runs locally. A shareable live link requires a Streamlit
-deployment.
+The live Battery demo uses the CSV included in the repository and is open
+to anyone with the link.
 
 ### Run the Battery demo locally
 
