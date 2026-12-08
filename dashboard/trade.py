@@ -16,7 +16,7 @@ SOURCE = (
 )
 SYSTEMS = {
     "Battery": (BATTERY, LITHIUM),
-    "Drivetrain": ("8501324500", "870880", "870830", "401110"),
+    "Drivetrain and chassis": ("8501324500", "870880", "870830", "401110"),
     "Power electronics and electrical": ("850440", "854129", "854231", "854430", "851220"),
 }
 FOCUS_COUNTRIES = ("China", "Japan", "South Korea")
@@ -71,7 +71,7 @@ class CsvTrade:
 
 
 class Neo4jTrade:
-    """Follow vehicle-system relationships to syndicated trade observations."""
+    """Follow vehicle-system relationships to national trade observations."""
 
     def __init__(self, driver, database: str):
         self.driver = driver

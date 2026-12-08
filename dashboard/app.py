@@ -163,7 +163,7 @@ def main():
     """Render graph-backed historical metrics and the two procurement scenarios."""
     st.set_page_config(page_title="EV Tariff Explorer", layout="wide")
     st.title("EV Tariff Explorer")
-    st.write("2025 Tesla Model Y Performance · U.S.-assembled vehicle illustration")
+    st.write("2025 Tesla Model Y Performance · U.S.-assembled reference vehicle")
     st.caption(
         "Trade figures cover national U.S. imports by product category. The vehicle identifies "
         "where components fit, and the scenario estimates a hypothetical cost increase."
