@@ -1,0 +1,4 @@
+neo4j>=5.26,<6
+pandas>=2,<3
+plotly>=5.9,<7
+streamlit>=1.55,<2
