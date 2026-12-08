@@ -133,6 +133,10 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
         automaker_delay = timing[0].slider("Delay before automaker pays (months)", 0, 3, 1)
         retail_delay = timing[1].slider("Additional retail delay (months)", 0, 3, 0)
         phase_in = timing[2].selectbox("Retail phase-in (months)", (0, 3, 6), index=1)
+        effective_date = st.date_input(
+            "Tariff effective month", value=None,
+            help="Optional. Choose any day in the effective month to label the scenario calendar.",
+        )
 
     scenario = estimate(
         amount, imported / 100, weights[country], extra / 100,
@@ -149,14 +153,23 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
 
     st.subheader("Cost and price over time")
     path = pd.DataFrame(monthly_path(scenario, automaker_delay, retail_delay, phase_in))
+    identifiers = ["Month"]
+    start_label = "Month 1 is when the tariff starts."
+    if effective_date is not None:
+        first_month = pd.Timestamp(effective_date).replace(day=1)
+        path.insert(1, "Calendar month", pd.date_range(
+            first_month, periods=len(path), freq="MS"
+        ).strftime("%Y-%m"))
+        identifiers.append("Calendar month")
+        start_label = f"Month 1 is {first_month:%B %Y}, when the tariff starts."
     lines = path.melt(
-        id_vars="Month", value_vars=["Automaker cost", "Buyer price increase"],
+        id_vars=identifiers, value_vars=["Automaker cost", "Buyer price increase"],
         var_name="Who sees the increase", value_name="Added dollars per vehicle",
     )
     timeline = px.line(
         lines, x="Month", y="Added dollars per vehicle",
         color="Who sees the increase", line_dash="Who sees the increase", markers=True,
-        color_discrete_sequence=["#B37032", "#007E77"],
+        hover_data=identifiers[1:], color_discrete_sequence=["#B37032", "#007E77"],
     )
     timeline.update_layout(
         height=340, margin=dict(l=8, r=8, t=32, b=8),
@@ -170,11 +183,11 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
         first = int(path.loc[path["Buyer price increase"].gt(0), "Month"].iloc[0])
         full = int(path.loc[path["Buyer price increase"].ge(scenario.buyer_increase), "Month"].iloc[0])
         st.caption(
-            f"Month 1 is when the tariff starts. The buyer first sees an increase in month "
+            f"{start_label} The buyer first sees an increase in month "
             f"{first} and the full {dollars(scenario.buyer_increase)} in month {full}."
         )
     else:
-        st.caption("Month 1 is when the tariff starts. The buyer price stays at its baseline.")
+        st.caption(f"{start_label} The buyer price stays at its baseline.")
 
     with st.expander("See the month-by-month amounts"):
         st.dataframe(path.round(2), hide_index=True, width="stretch")
