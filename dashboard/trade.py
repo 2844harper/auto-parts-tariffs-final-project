@@ -6,18 +6,25 @@ from pathlib import Path
 
 from neo4j import GraphDatabase, RoutingControl
 
-
 VEHICLE = "2025-model-y-performance"
 BATTERY = "8507600010"
 LITHIUM = "283691"
 SOURCE = (
     Path(__file__).resolve().parents[1]
-    / "analysis" / "tariff_history" / "monthly_tariff_exposure.csv"
+    / "analysis"
+    / "tariff_history"
+    / "monthly_tariff_exposure.csv"
 )
 SYSTEMS = {
     "Battery": (BATTERY, LITHIUM),
     "Drivetrain and chassis": ("8501324500", "870880", "870830", "401110"),
-    "Power electronics and electrical": ("850440", "854129", "854231", "854430", "851220"),
+    "Power electronics and electrical": (
+        "850440",
+        "854129",
+        "854231",
+        "854430",
+        "851220",
+    ),
 }
 FOCUS_COUNTRIES = ("China", "Japan", "South Korea")
 
@@ -27,7 +34,9 @@ def load_rows(path: Path = SOURCE) -> list[dict]:
     with path.open(encoding="utf-8", newline="") as handle:
         return [
             {
-                "observation_id": f"{row['component_code']}|{row['country']}|{row['month']}",
+                "observation_id": (
+                    f"{row['component_code']}|{row['country']}|{row['month']}"
+                ),
                 "code": row["component_code"],
                 "component": row["component"],
                 "country": row["country"],
@@ -35,8 +44,12 @@ def load_rows(path: Path = SOURCE) -> list[dict]:
                 "customs_value_usd": int(row["customs_value_usd"]),
                 "calculated_duties_usd": int(row["calculated_duties_usd"]),
                 "world_customs_value_usd": int(row["world_customs_value_usd"]),
-                "duty_rate_pct": float(row["duty_rate_pct"]) if row["duty_rate_pct"] else None,
-                "import_share": float(row["import_share"]) if row["import_share"] else None,
+                "duty_rate_pct": (
+                    float(row["duty_rate_pct"]) if row["duty_rate_pct"] else None
+                ),
+                "import_share": (
+                    float(row["import_share"]) if row["import_share"] else None
+                ),
             }
             for row in csv.DictReader(handle)
         ]
@@ -57,7 +70,8 @@ class CsvTrade:
         """Return the trade categories mapped to the selected vehicle system."""
         return {
             row["code"]: row["component"]
-            for row in self.rows if row["code"] in SYSTEMS[system]
+            for row in self.rows
+            if row["code"] in SYSTEMS[system]
         }
 
     def history(self, system: str, code: str) -> list[dict]:
@@ -79,24 +93,30 @@ class Neo4jTrade:
 
     def _read(self, query: str, **parameters) -> list[dict]:
         records, _, _ = self.driver.execute_query(
-            query, parameters_={"vehicle": VEHICLE, **parameters},
-            routing_=RoutingControl.READ, database_=self.database,
+            query,
+            parameters_={"vehicle": VEHICLE, **parameters},
+            routing_=RoutingControl.READ,
+            database_=self.database,
         )
         return [record.data() for record in records]
 
     def categories(self, system: str) -> dict[str, str]:
         """Return the categories linked to a system in the vehicle graph."""
-        records = self._read("""
+        records = self._read(
+            """
             MATCH (:EVVehicle {key: $vehicle})-[:EV_HAS_SYSTEM]->
                   (:EVSystem {key: $system})-[:EV_SHOWS_CATEGORY]->(c:EVCategory)
             RETURN c.code AS code, c.name AS component
             ORDER BY component
-        """, system=system)
+        """,
+            system=system,
+        )
         return {row["code"]: row["component"] for row in records}
 
     def history(self, system: str, code: str) -> list[dict]:
         """Read country metrics and match each record to its World denominator."""
-        return self._read("""
+        return self._read(
+            """
             MATCH (:EVVehicle {key: $vehicle})-[:EV_HAS_SYSTEM]->
                   (:EVSystem {key: $system})-[:EV_SHOWS_CATEGORY]->
                   (c:EVCategory {code: $code})<-[:EV_CLASSIFIED_AS]-
@@ -107,11 +127,15 @@ class Neo4jTrade:
             RETURN origin.name AS country, o.month AS month,
                    o.value AS customs_value_usd, o.duties AS calculated_duties_usd,
                    w.value AS world_customs_value_usd,
-                   CASE WHEN o.value > 0 THEN 100.0 * o.duties / o.value END AS duty_rate_pct,
+                   CASE WHEN o.value > 0 
+                        THEN 100.0 * o.duties / o.value END AS duty_rate_pct,
                    CASE WHEN origin.name <> 'World' AND w.value > 0
                         THEN 1.0 * o.value / w.value END AS import_share
             ORDER BY country, month
-        """, system=system, code=code)
+        """,
+            system=system,
+            code=code,
+        )
 
 
 def baseline_sourcing(rows: list[dict], year: str = "2024") -> dict[str, float]:
@@ -122,7 +146,9 @@ def baseline_sourcing(rows: list[dict], year: str = "2024") -> dict[str, float]:
             country = row["country"]
             totals[country] = totals.get(country, 0) + row["customs_value_usd"]
     world = totals.pop("World", 0)
-    return {country: value / world for country, value in totals.items()} if world else {}
+    return (
+        {country: value / world for country, value in totals.items()} if world else {}
+    )
 
 
 def settings(overrides: dict | None = None) -> dict[str, str]:
@@ -131,6 +157,9 @@ def settings(overrides: dict | None = None) -> dict[str, str]:
     return {
         key: overrides.get(key) or os.getenv(f"NEO4J_{key.upper()}", default)
         for key, default in (
-            ("uri", ""), ("username", "neo4j"), ("password", ""), ("database", "neo4j")
+            ("uri", ""),
+            ("username", "neo4j"),
+            ("password", ""),
+            ("database", "neo4j"),
         )
     }

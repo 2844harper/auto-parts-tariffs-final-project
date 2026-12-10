@@ -86,8 +86,9 @@ def render_history(rows: list[dict], country: str, month: str):
         series_name = "Share of total U.S. imports (%)"
         value_column = "import_share"
         st.caption(
-            "Each line is that country's share of U.S. imports for this part in that month. "
-            "The denominator includes all origins, including countries outside the chart."
+            "Each line is that country's share of U.S. imports for this part "
+            "in that month. The denominator includes all origins, including "
+            "countries outside the chart."
         )
     else:
         series_name = "Effective duty rate (%)"
@@ -208,7 +209,8 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
     st.write(f"**{route}** · Tariff on imports from **{country}**")
     st.caption(
         f"Illustrative U.S.-assembled EV. {country} supplied {weights[country]:.2%} "
-        "of U.S. imports in this category in 2024. The model uses that share to approximate sourcing."
+        "of U.S. imports in this category in 2024. The model uses that share "
+        "to approximate sourcing."
     )
 
     inputs = st.columns(2)
@@ -239,7 +241,10 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
         effective_date = st.date_input(
             "Tariff effective month",
             value=None,
-            help="Optional. Choose any day in the effective month to label the scenario calendar.",
+            help=(
+                "Optional. Choose any day in the effective month to label "
+                "the scenario calendar."
+            ),
         )
 
     scenario = estimate(
@@ -255,7 +260,8 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
     metrics[2].metric("Added duty at the border", dollars(scenario.duty))
     st.caption(
         f"Per vehicle. The importer passes on {importer_rate}%, the supplier passes on "
-        f"{supplier_rate}%, and the automaker passes on {retail}% of the costs each receives."
+        f"{supplier_rate}%, and the automaker passes on {retail}% of the "
+        "costs each receives."
     )
 
     st.subheader("Cost and price over time")
@@ -320,12 +326,14 @@ def main():
     st.title("EV Tariff Explorer")
     st.write("2025 Tesla Model Y Performance · U.S.-assembled reference vehicle")
     st.caption(
-        "Trade figures cover national U.S. imports by product category. The vehicle identifies "
+        "Trade figures cover national U.S. imports by product category. "
+        "The vehicle identifies "
         "where components fit, and the scenario estimates a hypothetical cost increase."
     )
     st.markdown(
         "[NHTSA vehicle information]"
-        "(https://www.nhtsa.gov/sites/nhtsa.gov/files/2025-04/MY2025-AALA-Alphabetical%204_7_2025.pdf#page=7)"
+        "(https://www.nhtsa.gov/sites/nhtsa.gov/files/2025-04/"
+        "MY2025-AALA-Alphabetical%204_7_2025.pdf#page=7)"
     )
     try:
         overrides = dict(st.secrets.get("neo4j", {}))
@@ -351,7 +359,8 @@ def main():
         rows = trade.history(system, code)
     except (DriverError, Neo4jError, OSError, ValueError):
         st.error(
-            "Could not load the trade data. Check the database settings and import step."
+            "Could not load the trade data. "
+            "Check the database settings and import step."
         )
         return
 

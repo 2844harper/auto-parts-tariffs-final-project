@@ -15,7 +15,8 @@ class PassThroughTests(unittest.TestCase):
         self.assertEqual(self.battery.automaker_cost, 256)
         self.assertEqual(self.battery.buyer_increase, 128)
         self.assertEqual(
-            sum(layer.absorbed for layer in self.battery.layers) + self.battery.buyer_increase,
+            sum(layer.absorbed for layer in self.battery.layers)
+            + self.battery.buyer_increase,
             self.battery.duty,
         )
 
