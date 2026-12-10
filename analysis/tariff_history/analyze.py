@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "dashboard"))
-from charts import duty_rate_figure, sourcing_heatmap  # noqa: E402
+from charts import duty_rate_figure, share_trend_figure, sourcing_heatmap  # noqa: E402
 
 VALUE = "customs_value_usd"
 DUTY = "calculated_duties_usd"
@@ -86,6 +86,9 @@ def main():
     }
     duty_rate_figure(data, top_origins, DEFAULT_CODE).write_html(
         args.out / "tariff_exposure_2022_2025.html"
+    )
+    share_trend_figure(data, top_origins, DEFAULT_CODE).write_html(
+        args.out / "share_trends_2022_2025.html"
     )
     sourcing_heatmap(baseline).write_html(args.out / "baseline_sourcing_heatmap.html")
 
