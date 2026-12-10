@@ -1,82 +1,106 @@
-"""Build historical duty and sourcing series from component_monthly.csv."""
+"""Build historical duty and sourcing series from the DuckDB trade database."""
 
 import argparse
 import sys
 from pathlib import Path
 
+import duckdb
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "dashboard"))
 from charts import duty_rate_figure, share_trend_figure, sourcing_heatmap  # noqa: E402
 
-VALUE = "customs_value_usd"
-DUTY = "calculated_duties_usd"
-KEYS = ["component_code", "component"]
+DEFAULT_DATABASE = Path(__file__).resolve().parents[2] / "data/output/imports.duckdb"
+FIRST_YEAR = 2022
+LAST_YEAR = 2025
+BASELINE_YEAR = 2024
 DEFAULT_CODE = "8507600010"
 TOP_ORIGINS_SHOWN = 4
 FOCUS_COUNTRIES = ("China", "Japan", "South Korea")
 
+MONTHLY_SQL = """
+SELECT c.month,
+       c.country,
+       c.component_code,
+       c.component,
+       CAST(c.customs_value_usd AS BIGINT) AS customs_value_usd,
+       CAST(c.calculated_duties_usd AS BIGINT) AS calculated_duties_usd,
+       CAST(w.customs_value_usd AS BIGINT) AS world_customs_value_usd,
+       100.0 * c.calculated_duties_usd
+           / NULLIF(c.customs_value_usd, 0) AS duty_rate_pct,
+       CASE WHEN c.country <> 'World'
+            THEN 1.0 * c.customs_value_usd / w.customs_value_usd
+       END AS import_share
+FROM component_monthly c
+JOIN component_monthly w
+  ON w.month = c.month
+ AND w.component_code = c.component_code
+ AND w.country = 'World'
+WHERE year(c.month) BETWEEN ? AND ?
+ORDER BY c.month, c.country, c.component_code
+"""
 
-def load_monthly(path: Path) -> pd.DataFrame:
-    """Read 2022-2025 rows and add duty_rate_pct and import_share.
+ANNUAL_SQL = """
+SELECT component_code,
+       component,
+       year(month) AS year,
+       CAST(SUM(customs_value_usd) AS BIGINT) AS customs_value_usd,
+       CAST(SUM(calculated_duties_usd) AS BIGINT) AS calculated_duties_usd,
+       100.0 * SUM(calculated_duties_usd) / SUM(customs_value_usd) AS duty_rate_pct
+FROM component_monthly
+WHERE country = 'World' AND year(month) BETWEEN ? AND ?
+GROUP BY component_code, component, year(month)
+ORDER BY component_code, year
+"""
 
-    Input is component_monthly.csv. Each row is matched to the World customs
-    value of the same month and product.
+BASELINE_SQL = """
+WITH world AS (
+    SELECT component_code, SUM(customs_value_usd) AS world_value
+    FROM component_monthly
+    WHERE country = 'World' AND year(month) = ?
+    GROUP BY component_code
+)
+SELECT c.component_code,
+       c.component,
+       c.country,
+       CAST(SUM(c.customs_value_usd) AS BIGINT) AS customs_value_usd,
+       1.0 * SUM(c.customs_value_usd) / w.world_value AS baseline_share
+FROM component_monthly c
+JOIN world w USING (component_code)
+WHERE c.country <> 'World' AND year(c.month) = ?
+GROUP BY c.component_code, c.component, c.country, w.world_value
+ORDER BY c.component_code, c.component, c.country
+"""
+
+
+def load_tables(database: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Query monthly rows, annual World rates, and fixed baseline shares.
+
+    database is the DuckDB file built by data/prepare_data.py. All joins and
+    aggregations run in SQL. Returns the three result tables and validates them.
     """
-    data = pd.read_csv(path, dtype={"component_code": str}, parse_dates=["month"])
-    data = data[data.month.dt.year.between(2022, 2025)].copy()
-    assert not data.duplicated(["month", "country", "component_code"]).any()
-    world = data[data.country.eq("World")]
-    assert world.groupby("component_code").month.nunique().eq(48).all()
-    world_values = world[["month", "component_code", VALUE]].rename(
-        columns={VALUE: "world_customs_value_usd"}
-    )
-    data = data.merge(
-        world_values, on=["month", "component_code"], how="left", validate="many_to_one"
-    )
-    assert data.world_customs_value_usd.gt(0).all()
-    data["duty_rate_pct"] = 100 * data[DUTY] / data[VALUE].where(data[VALUE] > 0)
-    data["import_share"] = (data[VALUE] / data.world_customs_value_usd).where(
-        data.country.ne("World")
-    )
-    return data
+    with duckdb.connect(str(database), read_only=True) as db:
+        monthly = db.execute(MONTHLY_SQL, [FIRST_YEAR, LAST_YEAR]).df()
+        annual = db.execute(ANNUAL_SQL, [FIRST_YEAR, LAST_YEAR]).df()
+        baseline = db.execute(BASELINE_SQL, [BASELINE_YEAR, BASELINE_YEAR]).df()
 
-
-def annual_world_rates(data: pd.DataFrame) -> pd.DataFrame:
-    """Return the World duty rate per product and year, weighted by value."""
-    annual = (
-        data[data.country.eq("World")]
-        .assign(year=lambda frame: frame.month.dt.year)
-        .groupby(KEYS + ["year"], as_index=False)[[VALUE, DUTY]]
-        .sum()
-    )
-    annual["duty_rate_pct"] = 100 * annual[DUTY] / annual[VALUE]
-    return annual
-
-
-def baseline_shares(data: pd.DataFrame) -> pd.DataFrame:
-    """Return each origin's 2024 customs value divided by the World total."""
-    in_2024 = data[data.month.dt.year.eq(2024)]
-    sources = in_2024[in_2024.country.ne("World")]
-    baseline = sources.groupby(KEYS + ["country"], as_index=False)[VALUE].sum()
-    totals = in_2024[in_2024.country.eq("World")].groupby("component_code")[VALUE].sum()
-    baseline["baseline_share"] = baseline[VALUE] / baseline.component_code.map(totals)
+    world_months = monthly[monthly.country.eq("World")].groupby("component_code")
+    assert world_months.month.nunique().eq(12 * (LAST_YEAR - FIRST_YEAR + 1)).all()
+    assert monthly.world_customs_value_usd.gt(0).all()
     share_sums = baseline.groupby("component_code").baseline_share.sum()
     assert share_sums.sub(1).abs().lt(1e-10).all()
-    return baseline
+    return monthly, annual, baseline
 
 
 def main():
-    """Write the CSV tables and the two HTML charts to the output folder."""
+    """Write the CSV tables and the three HTML charts to the output folder."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path)
+    parser.add_argument("database", type=Path, nargs="?", default=DEFAULT_DATABASE)
     parser.add_argument("--out", type=Path, default=Path("."))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
-    data = load_monthly(args.input)
-    annual = annual_world_rates(data)
-    baseline = baseline_shares(data)
+    data, annual, baseline = load_tables(args.database)
     data.to_csv(args.out / "monthly_tariff_exposure.csv", index=False)
     annual.to_csv(args.out / "annual_world_duty_rates.csv", index=False)
     baseline.to_csv(args.out / "baseline_shares.csv", index=False)
