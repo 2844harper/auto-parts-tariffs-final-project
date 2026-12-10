@@ -1,0 +1,6 @@
+month,trim,generation,us_list_price_usd,source_url,source_note
+2022-06,Performance,Pre-refresh,69990,https://tslna.com/en/model-y-usa-guide/,Representative peak month from the supplied timeline
+2023-01,Performance,Pre-refresh,56990,https://tslna.com/en/model-y-usa-guide/,January price cut from the supplied timeline
+2023-10,Performance,Pre-refresh,52490,https://electrek.co/2023/10/05/tesla-prices-keep-dropping-model-3-y-now-at-cheapest-prices-ever/,October price cut
+2024-04,Performance,Pre-refresh,51490,https://www.reuters.com/business/autos-transportation/tesla-cuts-us-prices-models-y-x-s-by-2000-2024-04-20/,April price cut
+2025-09,Performance,Refresh,57500,https://electrek.co/2025/09/30/tesla-launches-model-y-performance-us-price/,September 30 U.S. launch
