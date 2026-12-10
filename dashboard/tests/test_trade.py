@@ -3,7 +3,16 @@
 import os
 import unittest
 
-from trade import BATTERY, SYSTEMS, CsvTrade, Neo4jTrade, baseline_sourcing, connect, load_rows, settings
+from trade import (
+    BATTERY,
+    SYSTEMS,
+    CsvTrade,
+    Neo4jTrade,
+    baseline_sourcing,
+    connect,
+    load_rows,
+    settings,
+)
 
 
 class BatteryTradeTests(unittest.TestCase):
@@ -12,7 +21,9 @@ class BatteryTradeTests(unittest.TestCase):
         cls.csv = CsvTrade(load_rows())
 
     def test_all_team_categories_are_reachable(self):
-        mapped_codes = {code for system in SYSTEMS for code in self.csv.categories(system)}
+        mapped_codes = {
+            code for system in SYSTEMS for code in self.csv.categories(system)
+        }
         self.assertEqual(len(mapped_codes), 11)
 
     def test_battery_coverage_and_2024_baseline(self):
@@ -30,7 +41,9 @@ class BatteryTradeTests(unittest.TestCase):
         env = settings()
         with connect(env["uri"], env["username"], env["password"]) as driver:
             graph = Neo4jTrade(driver, env["database"])
-            self.assertEqual(graph.categories("Battery"), self.csv.categories("Battery"))
+            self.assertEqual(
+                graph.categories("Battery"), self.csv.categories("Battery")
+            )
             actual = graph.history("Battery", BATTERY)
             expected = self.csv.history("Battery", BATTERY)
         self.assertTrue(actual)

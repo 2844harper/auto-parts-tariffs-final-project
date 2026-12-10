@@ -23,7 +23,9 @@ def monthly_path(
         {
             "Month": month,
             "Added duty": scenario.duty,
-            "Automaker cost": scenario.automaker_cost if month > automaker_delay else 0.0,
+            "Automaker cost": (
+                scenario.automaker_cost if month > automaker_delay else 0.0
+            ),
             "Buyer price increase": scenario.buyer_increase
             * min(1.0, max(0, month - first_price_month + 1) / max(1, phase_in)),
         }

@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from math import isfinite
 
-
 LAYERS = ("Importer", "Supplier", "Automaker")
 
 
@@ -51,9 +50,10 @@ def estimate(
         raise ValueError("Spending must be finite and nonnegative.")
     if len(pass_through) != len(LAYERS):
         raise ValueError("Provide one pass-through rate per layer.")
-    if not all(0 <= rate <= 1 for rate in (
-        imported_fraction, country_share, tariff_change, *pass_through
-    )):
+    if not all(
+        0 <= rate <= 1
+        for rate in (imported_fraction, country_share, tariff_change, *pass_through)
+    ):
         raise ValueError("All rates must be fractions between 0 and 1.")
 
     duty = spending * imported_fraction * country_share * tariff_change
