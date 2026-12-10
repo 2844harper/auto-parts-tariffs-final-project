@@ -90,6 +90,13 @@ def main():
         )
         for code, rows in baseline.groupby("component_code")
     }
+    duty_rate_figure(data, top_origins, DEFAULT_CODE).write_html(
+        args.out / "tariff_exposure_2022_2025.html"
+    )
+    share_trend_figure(data, top_origins, DEFAULT_CODE).write_html(
+        args.out / "share_trends_2022_2025.html"
+    )
+    sourcing_heatmap(baseline).write_html(args.out / "baseline_sourcing_heatmap.html")
 
     print(
         annual.pivot(index="component", columns="year", values="duty_rate_pct")
