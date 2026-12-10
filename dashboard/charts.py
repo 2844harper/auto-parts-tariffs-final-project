@@ -79,20 +79,26 @@ def scenario_figure(lines: pd.DataFrame, hover_columns: list[str]) -> go.Figure:
     return figure
 
 
-def duty_rate_figure(
-    data: pd.DataFrame, top_origins: dict[str, list[str]], default_code: str
+def _product_dropdown_figure(
+    data: pd.DataFrame,
+    countries_by_code: dict[str, list[str]],
+    default_code: str,
+    value_column: str,
+    axis_title: str,
+    title_suffix: str,
+    scale: float = 1.0,
 ) -> go.Figure:
-    """Draw monthly duty rates with a dropdown that switches the product.
+    """Draw one monthly line per country with a dropdown that switches product.
 
-    data holds one row per month, country, and component_code. top_origins
-    lists the countries shown next to World for each component_code.
+    data holds one row per month, country, and component_code.
+    countries_by_code lists the countries to draw for each component_code.
     """
     months = pd.date_range("2022-01-01", "2025-12-01", freq="MS")
     traces = []
     names = {}
     for code, rows in data.groupby("component_code"):
         names[code] = rows.component.iloc[0]
-        for position, country in enumerate(["World", *top_origins[code]]):
+        for position, country in enumerate(countries_by_code[code]):
             observed = rows[rows.country.eq(country)].set_index("month").reindex(months)
             line = dict(
                 width=3 if country == "World" else 1.7,
@@ -100,7 +106,7 @@ def duty_rate_figure(
             )
             scatter = go.Scatter(
                 x=observed.index,
-                y=observed.duty_rate_pct,
+                y=observed[value_column] * scale,
                 name=country,
                 mode="lines",
                 line=line,
@@ -108,23 +114,22 @@ def duty_rate_figure(
             )
             traces.append((code, scatter))
 
-    suffix = "Calculated duties as a share of customs value"
     buttons = [
         dict(
             label=label,
             method="update",
             args=[
                 {"visible": [trace_code == code for trace_code, _ in traces]},
-                {"title": f"{label} · {suffix}"},
+                {"title": f"{label} · {title_suffix}"},
             ],
         )
         for code, label in names.items()
     ]
     figure = go.Figure([trace for _, trace in traces])
     figure.update_layout(
-        title=f"{names[default_code]} · {suffix}",
+        title=f"{names[default_code]} · {title_suffix}",
         xaxis_title="Month",
-        yaxis_title="Calculated duties / customs value (%)",
+        yaxis_title=axis_title,
         template=TEMPLATE,
         margin=dict(t=135, l=70, r=40, b=65),
         updatemenus=[
@@ -132,6 +137,36 @@ def duty_rate_figure(
         ],
     )
     return figure
+
+
+def duty_rate_figure(
+    data: pd.DataFrame, top_origins: dict[str, list[str]], default_code: str
+) -> go.Figure:
+    """Draw monthly duty rates for World and the top origins of each product."""
+    countries = {code: ["World", *origins] for code, origins in top_origins.items()}
+    return _product_dropdown_figure(
+        data,
+        countries,
+        default_code,
+        "duty_rate_pct",
+        "Calculated duties / customs value (%)",
+        "Calculated duties as a share of customs value",
+    )
+
+
+def share_trend_figure(
+    data: pd.DataFrame, top_origins: dict[str, list[str]], default_code: str
+) -> go.Figure:
+    """Draw each top origin's monthly share of U.S. imports for every product."""
+    return _product_dropdown_figure(
+        data,
+        top_origins,
+        default_code,
+        "import_share",
+        "Share of total U.S. imports (%)",
+        "Monthly share of U.S. imports",
+        scale=100,
+    )
 
 
 def sourcing_heatmap(
