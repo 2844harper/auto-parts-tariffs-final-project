@@ -58,3 +58,9 @@ the cleaned DuckDB database and CSVs, and rebuild instructions.
 
 See the [2022–2025 analysis](analysis/tariff_history/README.md) for the
 monthly chart, annual duty rates, and 2024 sourcing weights.
+
+## Finished EV imports and Model Y prices
+
+See the [finished EV data guide](data/finished_ev/README.md) for monthly
+import values and duties, Model Y Performance price observations, and a
+worked example using the dashboard's pass-through model.
