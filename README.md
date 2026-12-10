@@ -68,6 +68,7 @@ Derived columns in `analysis/tariff_history/monthly_tariff_exposure.csv`: `impor
   ```
 - **Neo4j** (optional) holds the vehicle, system, category, and monthly observation graph that the app can query instead of the CSV. See [dashboard/README.md](dashboard/README.md).
 - **Streamlit** provides the interactive dashboard and **Plotly** draws every chart.
+analysis/tariff_history/analyze.py computes monthly shares, annual duty rates, and 2024 baseline shares with SQL queries on the DuckDB database.
 
 ## Limitations
 
@@ -97,7 +98,7 @@ python -m pip install -r requirements.txt
 cd data && python prepare_data.py raw/all.xlsx raw/allone.xlsx && cd ..
 
 # 2. Rebuild the historical analysis and charts
-python analysis/tariff_history/analyze.py data/output/component_monthly.csv --out analysis/tariff_history
+python analysis/tariff_history/analyze.py --out analysis/tariff_history
 
 # 3. Run the dashboard
 python -m streamlit run dashboard/app.py

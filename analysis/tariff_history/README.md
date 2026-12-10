@@ -13,6 +13,6 @@ Open share_trends_2022_2025.html for each origin's monthly share of U.S. imports
 ## Rebuild
 
 ```bash
-python -m pip install pandas plotly
-python analyze.py ../../data/output/component_monthly.csv --out .
+python -m pip install -r requirements.txt
+python analysis/tariff_history/analyze.py --out analysis/tariff_history
 ```
