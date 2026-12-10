@@ -14,6 +14,7 @@ DUTY = "calculated_duties_usd"
 KEYS = ["component_code", "component"]
 DEFAULT_CODE = "8507600010"
 TOP_ORIGINS_SHOWN = 4
+FOCUS_COUNTRIES = ("China", "Japan", "South Korea")
 
 
 def load_monthly(path: Path) -> pd.DataFrame:
@@ -81,16 +82,14 @@ def main():
     baseline.to_csv(args.out / "baseline_shares.csv", index=False)
 
     top_origins = {
-        code: rows.nlargest(TOP_ORIGINS_SHOWN, "baseline_share").country.tolist()
+        code: list(
+            dict.fromkeys(
+                rows.nlargest(TOP_ORIGINS_SHOWN, "baseline_share").country.tolist()
+                + [c for c in FOCUS_COUNTRIES if c in set(rows.country)]
+            )
+        )
         for code, rows in baseline.groupby("component_code")
     }
-    duty_rate_figure(data, top_origins, DEFAULT_CODE).write_html(
-        args.out / "tariff_exposure_2022_2025.html"
-    )
-    share_trend_figure(data, top_origins, DEFAULT_CODE).write_html(
-        args.out / "share_trends_2022_2025.html"
-    )
-    sourcing_heatmap(baseline).write_html(args.out / "baseline_sourcing_heatmap.html")
 
     print(
         annual.pivot(index="component", columns="year", values="duty_rate_pct")
