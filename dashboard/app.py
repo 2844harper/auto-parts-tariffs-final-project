@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 from neo4j.exceptions import DriverError, Neo4jError
 
-from charts import origin_trend_figure, scenario_figure
+from charts import comparison_figure, origin_trend_figure, scenario_figure
 from model import estimate
 from timeline import monthly_path
 from trade import (
@@ -22,6 +22,31 @@ from trade import (
     load_rows,
     settings,
 )
+
+IMPORTER_PASS_ON = 1.0
+SUPPLIER_PASS_ON = 0.8
+
+
+def default_spending(code: str) -> float:
+    """Return the illustrative input spending per vehicle for a category."""
+    return 8000.0 if code == BATTERY else 400.0
+
+
+def comparison_row(
+    label: str, spending: float, share: float, tariff: float, retail: float
+) -> dict:
+    """Estimate one scenario and return its eventual cost and price changes.
+
+    share, tariff, and retail are fractions. Spending is dollars per vehicle.
+    """
+    scenario = estimate(
+        spending, 1.0, share, tariff, (IMPORTER_PASS_ON, SUPPLIER_PASS_ON, retail)
+    )
+    return {
+        "Scenario": label,
+        "Automaker cost": scenario.automaker_cost,
+        "Buyer price increase": scenario.buyer_increase,
+    }
 
 
 def dollars(value: float | None) -> str:
@@ -108,6 +133,64 @@ def render_history(rows: list[dict], country: str, month: str):
     )
 
 
+def render_comparison(code: str, weights: dict[str, float]):
+    """Compare two origins at one tariff, or two pass-through rates for one origin."""
+    st.subheader("3. Compare two scenarios")
+    origins = sorted(weights, key=weights.get, reverse=True)
+    if len(origins) < 2:
+        st.info("At least two origins with 2024 sourcing shares are needed.")
+        return
+
+    mode = st.radio(
+        "Comparison",
+        ("Two origins, same tariff", "Two pass-through rates, same tariff"),
+        horizontal=True,
+        key="compare_mode",
+    )
+    inputs = st.columns(2)
+    spending = inputs[0].number_input(
+        "Input spending per vehicle ($)",
+        min_value=0.0,
+        value=default_spending(code),
+        step=50.0,
+        key=f"compare_spending_{code}",
+    )
+    tariff = inputs[1].slider(
+        "Added tariff (percentage points)", 0, 25, 10, key="compare_tariff"
+    )
+
+    picks = st.columns(3)
+    if mode == "Two origins, same tariff":
+        first = picks[0].selectbox("Origin A", origins, index=0, key="compare_a")
+        second = picks[1].selectbox("Origin B", origins, index=1, key="compare_b")
+        retail = picks[2].slider(
+            "Pass-through to buyers (%)", 0, 100, 50, key="compare_retail"
+        )
+        cases = [
+            (f"{tag}: {name} ({weights[name]:.1%} share)", weights[name], retail)
+            for tag, name in (("A", first), ("B", second))
+        ]
+    else:
+        name = picks[0].selectbox("Origin", origins, key="compare_origin")
+        low = picks[1].slider("Pass-through A (%)", 0, 100, 25, key="compare_low")
+        high = picks[2].slider("Pass-through B (%)", 0, 100, 75, key="compare_high")
+        cases = [
+            (f"{tag}: {rate}% pass-through", weights[name], rate)
+            for tag, rate in (("A", low), ("B", high))
+        ]
+
+    frame = pd.DataFrame(
+        comparison_row(label, spending, share, tariff / 100, retail / 100)
+        for label, share, retail in cases
+    )
+    st.plotly_chart(comparison_figure(frame), width="stretch")
+    st.dataframe(frame.round(2), hide_index=True, width="stretch")
+    st.caption(
+        "Eventual change per vehicle. Assumes all of the input is imported, the "
+        "importer passes on 100%, and the supplier passes on 80%."
+    )
+
+
 def render_scenario(code: str, weights: dict[str, float], country: str):
     """Show the effect of an added duty on costs and the buyer's price."""
     st.subheader("2. How much more could a buyer pay?")
@@ -139,7 +222,7 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
         amount = amounts[0].number_input(
             "Input spending per vehicle ($)",
             min_value=0.0,
-            value=8000.0 if battery else 400.0,
+            value=default_spending(code),
             step=50.0,
             key=f"spending_{code}",
         )
@@ -288,7 +371,9 @@ def main():
     render_history(rows, country, month)
     if code in (BATTERY, LITHIUM):
         st.divider()
-        render_scenario(code, baseline_sourcing(rows), country)
+        weights = baseline_sourcing(rows)
+        render_scenario(code, weights, country)
+        render_comparison(code, weights)
 
 
 if __name__ == "__main__":
