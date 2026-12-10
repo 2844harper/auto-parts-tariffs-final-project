@@ -9,7 +9,7 @@ The monthly CSV includes customs value, calculated duties, matched World customs
 All 11 categories had higher annual duty rates in 2025 than in 2024. Suspension rose from 6.15% to 20.55%. Traction batteries rose from 9.61% to 23.43%. China supplied 65.48% of 2024 U.S. import value in the traction battery category, followed by Japan (13.09%) and Hungary (12.02%).
 
 The gearbox example in the team document uses an illustrative assumption. The current exports do not include a gearbox category, so no historical gearbox rate or baseline share is reported here.
-
+Open share_trends_2022_2025.html for each origin's monthly share of U.S. imports. Shares use the World total of the same month as the denominator. China's share of U.S. traction battery imports declined from mid-2024, while Japan's rose. Hungary and South Korea were near 0% until 2024, then reached sizable shares, but both fluctuated widely from month to month.
 ## Rebuild
 
 ```bash
