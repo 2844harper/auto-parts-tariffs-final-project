@@ -109,6 +109,13 @@ PYTHONPATH=dashboard python -m unittest discover -s dashboard/tests -v
 
 The committed CSV is enough to run steps 2 to 4. Step 1 only needs the original DataWeb workbooks in `data/raw/`.
 
+### Battery demo
+
+1. Select **Battery → Traction lithium-ion batteries** and set **U.S. import origin** to **China**.
+2. Set **Added tariff** to **10 percentage points** and **Share of automaker cost passed to buyers** to **50%**. With the default assumptions, the automaker's added cost is **$419.08 per vehicle** and the buyer eventually pays **$209.54 more**.
+3. Keep the tariff fixed and lower the buyer pass-through rate to **0%**. In **Cost and price over time**, the **Buyer price increase** line drops to **$0** throughout, while the **Automaker cost** line follows the same path and still reaches **$419.08**.
+
+
 ## Repository layout
 
 | Path | Contents |
