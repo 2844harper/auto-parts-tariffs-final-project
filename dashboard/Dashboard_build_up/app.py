@@ -8,7 +8,7 @@ import streamlit as st
 from neo4j.exceptions import DriverError, Neo4jError
 
 from charts import comparison_figure, origin_trend_figure, scenario_figure
-from model import estimate
+from model import Scenario, estimate
 from timeline import monthly_path
 from trade import (
     BATTERY,
@@ -42,16 +42,45 @@ def comparison_row(
     scenario = estimate(
         spending, 1.0, share, tariff, (IMPORTER_PASS_ON, SUPPLIER_PASS_ON, retail)
     )
+    duty_formula, automaker_formula, buyer_formula = scenario_formulas(
+        scenario, spending, 1.0, share, tariff, (IMPORTER_PASS_ON, SUPPLIER_PASS_ON, retail)
+    )
     return {
         "Scenario": label,
         "Automaker cost": scenario.automaker_cost,
         "Buyer price increase": scenario.buyer_increase,
+        "Automaker calculation": "<br>".join((duty_formula, automaker_formula)),
+        "Buyer calculation": "<br>".join(
+            (duty_formula, automaker_formula, buyer_formula)
+        ),
     }
 
 
 def dollars(value: float | None) -> str:
     """Format a reported or simulated dollar amount."""
     return f"${value:,.2f}" if value is not None else "Unavailable"
+
+
+def scenario_formulas(
+    scenario: Scenario,
+    spending: float,
+    imported: float,
+    origin_share: float,
+    tariff: float,
+    pass_through: tuple[float, float, float],
+) -> tuple[str, str, str]:
+    """Show the three calculation steps using the scenario's actual inputs."""
+    importer, supplier, retail = pass_through
+    return (
+        f"Added duty: {dollars(spending)} × {imported:.0%} imported × "
+        f"{origin_share:.6%} origin share × {tariff:.0%} added tariff "
+        f"≈ {dollars(scenario.duty)}",
+        f"Automaker cost: {dollars(scenario.duty)} × "
+        f"{importer:.0%} importer × {supplier:.0%} supplier "
+        f"≈ {dollars(scenario.automaker_cost)}",
+        f"Buyer price increase: {dollars(scenario.automaker_cost)} × "
+        f"{retail:.0%} buyer pass-through ≈ {dollars(scenario.buyer_increase)}",
+    )
 
 
 def share(value: float | None) -> str:
@@ -185,9 +214,14 @@ def render_comparison(code: str, weights: dict[str, float]):
         for label, share, retail in cases
     )
     st.plotly_chart(comparison_figure(frame), width="stretch")
-    st.dataframe(frame.round(2), hide_index=True, width="stretch")
+    st.dataframe(
+        frame[["Scenario", "Automaker cost", "Buyer price increase"]].round(2),
+        hide_index=True,
+        width="stretch",
+    )
     st.caption(
-        "Eventual change per vehicle. Assumes all of the input is imported, the "
+        "Hover over a bar to see the calculation. Eventual change per vehicle. "
+        "Assumes all of the input is imported, the "
         "importer passes on 100%, and the supplier passes on 80%."
     )
 
@@ -247,17 +281,33 @@ def render_scenario(code: str, weights: dict[str, float], country: str):
             ),
         )
 
+    pass_through = (importer_rate / 100, supplier_rate / 100, retail / 100)
     scenario = estimate(
         amount,
         imported / 100,
         weights[country],
         extra / 100,
-        (importer_rate / 100, supplier_rate / 100, retail / 100),
+        pass_through,
+    )
+    duty_formula, automaker_formula, buyer_formula = scenario_formulas(
+        scenario, amount, imported / 100, weights[country], extra / 100, pass_through
     )
     metrics = st.columns(3)
-    metrics[0].metric("Buyer eventually pays more", dollars(scenario.buyer_increase))
-    metrics[1].metric("Extra cost reaching automaker", dollars(scenario.automaker_cost))
-    metrics[2].metric("Added duty at the border", dollars(scenario.duty))
+    metrics[0].metric(
+        "Buyer eventually pays more",
+        dollars(scenario.buyer_increase),
+        help=buyer_formula.replace("$", r"\$"),
+    )
+    metrics[1].metric(
+        "Extra cost reaching automaker",
+        dollars(scenario.automaker_cost),
+        help=automaker_formula.replace("$", r"\$"),
+    )
+    metrics[2].metric(
+        "Added duty at the border",
+        dollars(scenario.duty),
+        help=duty_formula.replace("$", r"\$"),
+    )
     st.caption(
         f"Per vehicle. The importer passes on {importer_rate}%, the supplier passes on "
         f"{supplier_rate}%, and the automaker passes on {retail}% of the "

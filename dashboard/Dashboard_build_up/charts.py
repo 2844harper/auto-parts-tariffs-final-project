@@ -203,12 +203,16 @@ def sourcing_heatmap(
 def comparison_figure(frame: pd.DataFrame) -> go.Figure:
     """Draw grouped bars of automaker cost and buyer price increase per scenario.
 
-    frame needs the columns Scenario, Automaker cost, and Buyer price increase.
+    The frame includes a calculation for each of the two metrics.
     """
     lines = frame.melt(
-        id_vars="Scenario",
+        id_vars=["Scenario", "Automaker calculation", "Buyer calculation"],
+        value_vars=["Automaker cost", "Buyer price increase"],
         var_name="Who sees the increase",
         value_name="Added dollars per vehicle",
+    )
+    lines["Calculation"] = lines["Automaker calculation"].where(
+        lines["Who sees the increase"].eq("Automaker cost"), lines["Buyer calculation"]
     )
     figure = px.bar(
         lines,
@@ -217,9 +221,11 @@ def comparison_figure(frame: pd.DataFrame) -> go.Figure:
         color="Who sees the increase",
         barmode="group",
         text_auto="$.2f",
+        custom_data=["Calculation"],
         color_discrete_map=SCENARIO_COLORS,
         template=TEMPLATE,
     )
+    figure.update_traces(hovertemplate="<b>%{x}</b><br>%{customdata[0]}<extra></extra>")
     figure.update_layout(
         height=380,
         margin=dict(l=8, r=8, t=70, b=8),

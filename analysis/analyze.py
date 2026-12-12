@@ -9,7 +9,7 @@ import pandas as pd
 
 ANALYSIS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = ANALYSIS_DIR.parent
-sys.path.insert(0, str(PROJECT_ROOT / "dashboard"))
+sys.path.insert(0, str(PROJECT_ROOT / "dashboard" / "Dashboard_build_up"))
 from charts import duty_rate_figure, share_trend_figure, sourcing_heatmap  # noqa: E402
 
 DEFAULT_DATABASE = (
