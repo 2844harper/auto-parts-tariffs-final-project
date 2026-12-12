@@ -27,7 +27,7 @@ python dashboard/load_graph.py
 python -m streamlit run dashboard/app.py
 ```
 
-Use a dedicated project database. Rerunning the loader upserts records using the product-country-month key. It reads the team's [historical analysis CSV](../analysis/tariff_history/monthly_tariff_exposure.csv). The vehicle's system links identify which trade categories to display. They do not represent Tesla purchase records.
+Use a dedicated project database. Rerunning the loader upserts records using the product-country-month key. It reads the team's [historical analysis CSV](../analysis/csv_output/monthly_tariff_exposure.csv). The vehicle's system links identify which trade categories to display. They do not represent Tesla purchase records.
 
 ## Verification
 

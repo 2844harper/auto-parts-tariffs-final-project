@@ -7,10 +7,15 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "dashboard"))
+ANALYSIS_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = ANALYSIS_DIR.parent
+sys.path.insert(0, str(PROJECT_ROOT / "dashboard"))
 from charts import duty_rate_figure, share_trend_figure, sourcing_heatmap  # noqa: E402
 
-DEFAULT_DATABASE = Path(__file__).resolve().parents[2] / "data/output/imports.duckdb"
+DEFAULT_DATABASE = (
+    PROJECT_ROOT
+    / "data/EV_Component_Imports/output/imports.duckdb"
+)
 FIRST_YEAR = 2022
 LAST_YEAR = 2025
 BASELINE_YEAR = 2024
@@ -76,8 +81,8 @@ ORDER BY c.component_code, c.component, c.country
 def load_tables(database: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Query monthly rows, annual World rates, and fixed baseline shares.
 
-    database is the DuckDB file built by data/prepare_data.py. All joins and
-    aggregations run in SQL. Returns the three result tables and validates them.
+    The database is built by data/EV_Component_Imports/prepare_data.py.
+    All joins and aggregations run in SQL. Returns and validates three tables.
     """
     with duckdb.connect(str(database), read_only=True) as db:
         monthly = db.execute(MONTHLY_SQL, [FIRST_YEAR, LAST_YEAR]).df()
@@ -96,14 +101,20 @@ def main():
     """Write the CSV tables and the three HTML charts to the output folder."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path, nargs="?", default=DEFAULT_DATABASE)
-    parser.add_argument("--out", type=Path, default=Path("."))
+    parser.add_argument(
+        "--out", type=Path, default=ANALYSIS_DIR,
+        help="Base directory for csv_output and html_output (defaults to the analysis folder)",
+    )
     args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
+    csv_out = args.out / "csv_output"
+    html_out = args.out / "html_output"
+    csv_out.mkdir(parents=True, exist_ok=True)
+    html_out.mkdir(parents=True, exist_ok=True)
 
     data, annual, baseline = load_tables(args.database)
-    data.to_csv(args.out / "monthly_tariff_exposure.csv", index=False)
-    annual.to_csv(args.out / "annual_world_duty_rates.csv", index=False)
-    baseline.to_csv(args.out / "baseline_shares.csv", index=False)
+    data.to_csv(csv_out / "monthly_tariff_exposure.csv", index=False)
+    annual.to_csv(csv_out / "annual_world_duty_rates.csv", index=False)
+    baseline.to_csv(csv_out / "baseline_shares.csv", index=False)
 
     top_origins = {
         code: list(
@@ -115,12 +126,12 @@ def main():
         for code, rows in baseline.groupby("component_code")
     }
     duty_rate_figure(data, top_origins, DEFAULT_CODE).write_html(
-        args.out / "tariff_exposure_2022_2025.html"
+        html_out / "tariff_exposure_2022_2025.html"
     )
     share_trend_figure(data, top_origins, DEFAULT_CODE).write_html(
-        args.out / "share_trends_2022_2025.html"
+        html_out / "share_trends_2022_2025.html"
     )
-    sourcing_heatmap(baseline).write_html(args.out / "baseline_sourcing_heatmap.html")
+    sourcing_heatmap(baseline).write_html(html_out / "baseline_sourcing_heatmap.html")
 
     print(
         annual.pivot(index="component", columns="year", values="duty_rate_pct")

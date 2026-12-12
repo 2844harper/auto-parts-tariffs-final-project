@@ -12,7 +12,7 @@ LITHIUM = "283691"
 SOURCE = (
     Path(__file__).resolve().parents[1]
     / "analysis"
-    / "tariff_history"
+    / "csv_output"
     / "monthly_tariff_exposure.csv"
 )
 SYSTEMS = {
