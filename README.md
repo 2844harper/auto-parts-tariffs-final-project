@@ -11,71 +11,85 @@ How exposed is a U.S.-assembled electric vehicle to tariffs on imported parts, a
 
 ## Summary of findings
 
-- **Duty rates rose in every category.** All 11 categories had a higher annual effective duty rate in 2025 than in 2024. Traction batteries rose from 9.61% to 23.43% and suspension parts from 6.15% to 20.55%. (Source: `analysis/tariff_history/annual_world_duty_rates.csv`.)
-- **Battery sourcing is shifting away from China.** China supplied 65.48% of 2024 U.S. traction battery imports by value, followed by Japan (13.09%), Hungary (12.02%), Mexico (3.38%), and South Korea (1.08%). China's monthly share declined from mid-2024 from 79.7% in 2022 to 33.8% in 2025 while Japan's rose. Hungary and South Korea were near 0% for most of the period, then reached sizable shares, but both fluctuated widely from month to month.
+- **Duty rates rose in every category.** All 11 categories had a higher annual effective duty rate in 2025 than in 2024. Traction batteries rose from 9.61% to 23.43% and suspension parts from 6.15% to 20.55%. (Source: `analysis/csv_output/annual_world_duty_rates.csv`.)
+  - **Policy background.** In March 2025, the U.S. issued a Section 232 proclamation imposing tariffs on covered automobiles and certain automobile parts. The proclamation cited domestic production capacity and reliance on imports as national security concerns. [Section 232 proclamation](https://www.whitehouse.gov/presidential-actions/2025/03/adjusting-imports-of-automobiles-and-autombile-parts-into-the-united-states/)
+
+  ![Annual effective duty rates for all 11 EV component categories in 2024 and 2025](analysis/relative_graphs/annual_duty_rate_comparison.png)
+
+- **China's share of U.S. traction battery imports fell.** China's share of annual U.S. traction battery import value fell from **79.7% in 2022 to 33.8% in 2025**. In the monthly series, China's share began trending downward around mid-2024 while Japan's rose. In 2024, China supplied 65.48% of annual import value, followed by Japan (13.09%), Hungary (12.02%), Mexico (3.38%), and South Korea (1.08%). Hungary and South Korea reached sizable monthly shares later in the period, with substantial month-to-month variation.
+  - **Policy and investment background.** The U.S. Treasury's 2024 clean vehicle credit rules included battery component and critical mineral sourcing requirements under the Inflation Reduction Act. South Korean manufacturers also invested in battery component production in Hungary. These developments provide context for the observed sourcing changes. [U.S. Treasury final rules](https://home.treasury.gov/news/press-releases/jy2323/), [Hungarian Investment Promotion Agency](https://www.hipa.hu/news/local-vibrant-battery-production-ecosystem-further-enriched-by-new-korean-investment/)
+
+  ![Monthly shares of U.S. traction battery imports by origin](analysis/relative_graphs/share_trends.png)
+
 - **Scenario example.** With an $8,000 imported battery, China's 2024 share (65.48%), a 10 percentage point tariff increase, and the default pass-through rates, the border duty is $523.86, the cost reaching the automaker is $419.08, and the buyer's eventual price increase is $209.54 per vehicle. Pass-through rates are assumptions, not estimates.
 
-Charts: open `analysis/tariff_history/share_trends_2022_2025.html`, `tariff_exposure_2022_2025.html`, and `baseline_sourcing_heatmap.html` in a browser. See [the analysis notes](analysis/tariff_history/README.md).
-![Share of U.S. traction battery imports by origin](analysis/tariff_history/share_trends.png)
+Charts: open `analysis/html_output/share_trends_2022_2025.html`, `analysis/html_output/tariff_exposure_2022_2025.html`, and `analysis/html_output/baseline_sourcing_heatmap.html` in a browser. See [the analysis notes](analysis/README.md).
 
 ## Data
 
+See the [data preparation guide](data/README.md) for the source files, cleaning steps, and outputs.
+
 | Dataset | Source | Folder |
 |---|---|---|
-| EV part imports, 11 product categories, monthly, 2022–2025 | USITC DataWeb, Imports for Consumption, actual US dollars | `data/raw/`, `data/output/` |
-| Finished EV imports (HS 870380) and Model Y price events | USITC DataWeb and the team's price timeline | `data/finished_ev/` |
+| EV part imports, 11 product categories, monthly, 2022–2025 | USITC DataWeb, Imports for Consumption, actual US dollars | [Component imports](data/EV_Component_Imports/) |
+| Finished EV imports (HS 870380) and Model Y price events | USITC DataWeb and the team's price timeline | [Supplementary finished EV data](data/finished_ev%20%28extra_data_collected_not_included_in_analysis%29/) |
 
-**Collection.** The country export (`all.xlsx`) and the World export (`allone.xlsx`) use the same products, dates, and measures. `data/prepare_data.py` parses both, checks that the sum of country rows equals the independent World total (5,688 comparisons matched exactly), and writes the tables below.
+**Key variables in the original exports.** The country export (`all.xlsx`) and the independent World export (`allone.xlsx`) cover the same products, months, and measures.
 
-**Main table (`component_monthly`).**
+| Source variable | Meaning | Use |
+|---|---|---|
+| Year and month columns | Reporting period | Create the monthly date and order observations over time |
+| Country | Country of origin in the country export | Group records by origin and compare country totals with `World` |
+| HTS code | Commodity classification | Match the two dollar measures and group trade lines into component categories |
+| Customs Value | Import value in actual U.S. dollars | Calculate import shares and effective duty rates |
+| Calculated Duties | Duty amount reported by DataWeb in U.S. dollars | Calculate effective duty rates |
 
-| Column | Meaning |
-|---|---|
-| `month` | First day of the month |
-| `country` | Country of origin, or `World` for the total |
-| `component_code` | HTS prefix of the category, kept as text |
-| `component` | Category label |
-| `customs_value_usd` | Customs value of imports, actual US dollars |
-| `calculated_duties_usd` | Duties USITC calculates from the entered tariff rates |
+**Key variables in the two cleaned outputs.**
 
-Derived columns in `analysis/tariff_history/monthly_tariff_exposure.csv`: `import_share` (country value divided by the World value of the same month and category), `duty_rate_pct` (100 × duties ÷ customs value), and in `baseline_shares.csv` the fixed 2024 `baseline_share`.
+| Output | Key variables | Use |
+|---|---|---|
+| `imports_monthly.csv` | `month`, `country`, `hts_code`, `customs_value_usd`, `calculated_duties_usd` | Retains the reported HTS-level detail and supplies the records loaded into DuckDB |
+| `component_monthly.csv` and the matching DuckDB view | `month`, `country`, `component_code`, `component`, `customs_value_usd`, `calculated_duties_usd` | Summarizes imports by month, origin, and component. The historical analysis reads the DuckDB view. |
+
+**Data cleaning.**
+
+1. **Reshape.** `prepare_data.py` converts month columns to rows and combines customs value and duties by month, origin, and HTS code.
+2. **Reconcile.** Compare country sums with the independent `World` totals. All 5,688 checks matched.
+3. **Aggregate.** Map HTS codes to 11 categories and sum amounts by month, origin, and component.
 
 **Categories.** Traction lithium-ion batteries (8507600010), lithium carbonate (283691), selected traction motors (8501324500), static converters (850440), selected transistors (854129), processors and controllers (854231), wiring harnesses (854430), suspension (870880), brakes (870830), tires (401110), and vehicle lighting and signaling (851220).
 
-**Data limits.** The data are national imports by product category. They are not Tesla purchase records, so shares approximate sourcing for the example vehicle and include imports for other uses. The exports contain no shipment quantities. Effective duty rates mix tariff changes with shifts in country and product mix. Country names and categories follow USITC definitions.
-
 ## Methods
 
-1. **Prepare.** `data/prepare_data.py` converts the DataWeb workbooks into tables in DuckDB and CSV.
-2. **Analyze.** `analysis/tariff_history/analyze.py` matches each country row to the World total, computes monthly shares, duty rates, annual rates, and fixed 2024 sourcing weights, and writes the charts.
-3. **Model.** `dashboard/model.py` estimates the added duty per vehicle:
+1. **Prepare.** `data/EV_Component_Imports/prepare_data.py` converts the DataWeb workbooks into tables in DuckDB and CSV.
+2. **Analyze.** `analysis/analyze.py` matches each country row to the World total for the same month and component. It computes monthly import shares, monthly and annual effective duty rates, and each origin's share of 2024 U.S. import value.
+3. **Model.** `dashboard/Dashboard_build_up/model.py` first estimates the portion of component spending that is imported, then uses the target country's 2024 share of U.S. import value as a proxy for that origin's share of the imported spending. The added tariff applies to that portion.
 
-   `duty = spending × imported share × country 2024 share × tariff increase`
+   ```text
+   Added duty = component spending × imported share × 2024 origin share × added tariff rate
+   Automaker cost = added duty × importer pass-through × supplier pass-through
+   Buyer price increase = automaker cost × automaker pass-through
+   ```
 
-   The duty passes through three layers (importer, supplier, automaker). Each layer forwards a share of what it receives, and the amount leaving the automaker is the buyer's eventual price increase. `dashboard/timeline.py` spreads the result over 12 months using the chosen delays and phase-in.
-4. **Explore.** `dashboard/app.py` is the Streamlit app with history charts, one scenario, and a comparison of two scenarios (two origins at one tariff, or two pass-through rates).
+   All three results are in dollars per vehicle. Over the 12-month timeline, the selected delays determine when the automaker and buyer first see an increase. The phase-in sets how many months it takes for the buyer price increase to reach its full amount.
+4. **Explore.** The Dashboard shows import history alongside the simulation. Hold the added tariff fixed to compare two origins with the same buyer pass-through, or hold the origin and tariff fixed to compare two buyer pass-through rates. See the [battery scenario walkthrough](DEMO.md).
 
 ## Database and technology
 
-- **DuckDB** stores the trade tables (`imports_monthly`, `products`, `component_codes`) and the view `component_monthly`. Shares can be computed in SQL, for example:
-
-  ```sql
-  SELECT c.month, c.component, c.country,
-         100.0 * c.customs_value_usd / NULLIF(w.customs_value_usd, 0) AS import_share_pct
-  FROM component_monthly c
-  JOIN component_monthly w USING (month, component_code)
-  WHERE w.country = 'World' AND c.country <> 'World';
-  ```
-- **Neo4j** (optional) holds the vehicle, system, category, and monthly observation graph that the app can query instead of the CSV. See [dashboard/README.md](dashboard/README.md).
-- **Streamlit** provides the interactive dashboard and **Plotly** draws every chart.
-analysis/tariff_history/analyze.py computes monthly shares, annual duty rates, and 2024 baseline shares with SQL queries on the DuckDB database.
+| Technology | Role in the project |
+|---|---|
+| DuckDB | Stores the cleaned trade data locally. The analysis script queries it to calculate import shares and effective duty rates, then exports CSV files. |
+| Streamlit | Runs the dashboard. By default, it reads the monthly analysis CSV and provides historical filters, tariff simulations, and side-by-side comparisons. |
+| Plotly | Draws the dashboard charts and standalone HTML figures, including the comparison bars with hover calculations. |
+| Neo4j (optional) | Stores relationships between the reference vehicle, its systems, component categories, and monthly trade records. When configured, it supplies historical records to the dashboard. |
 
 ## Limitations
 
-- Sourcing shares are national import shares, so they only approximate the example vehicle's suppliers.
+- Sourcing shares come from national import values and include goods for other uses. They serve as a proxy for the example vehicle's sourcing. Countries and product categories follow USITC definitions.
+- The component exports lack shipment quantities, so shares measure import value.
 - The model keeps 2024 sourcing fixed and does not let suppliers or origins change after a tariff.
 - Pass-through rates, spending per vehicle, and delays are scenario assumptions, not estimates from data.
-- Effective duty rates reflect all tariffs and preferences, such as USMCA exemptions, so the model's "added tariff" is a stylized increase.
+- Effective duty rates reflect applicable tariffs, preferences such as USMCA exemptions, and changes in the mix of countries and products. The model applies a hypothetical increase to the selected source and component.
 - The example vehicle is a 2025 Tesla Model Y Performance. Other vehicles may differ.
 
 ## Extensions
@@ -87,40 +101,4 @@ analysis/tariff_history/analyze.py computes monthly shares, annual duty rates, a
 
 ## Reproduce
 
-Use Python 3.11 and run from the repository root.
-
-```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-
-# 1. Rebuild the trade tables from the original DataWeb exports
-cd data && python prepare_data.py raw/all.xlsx raw/allone.xlsx && cd ..
-
-# 2. Rebuild the historical analysis and charts
-python analysis/tariff_history/analyze.py --out analysis/tariff_history
-
-# 3. Run the dashboard
-python -m streamlit run dashboard/app.py
-
-# 4. Run the tests
-PYTHONPATH=dashboard python -m unittest discover -s dashboard/tests -v
-```
-
-The committed CSV is enough to run steps 2 to 4. Step 1 only needs the original DataWeb workbooks in `data/raw/`.
-
-### Battery demo
-
-1. Select **Battery → Traction lithium-ion batteries** and set **U.S. import origin** to **China**.
-2. Set **Added tariff** to **10 percentage points** and **Share of automaker cost passed to buyers** to **50%**. With the default assumptions, the automaker's added cost is **$419.08 per vehicle** and the buyer eventually pays **$209.54 more**.
-3. Keep the tariff fixed and lower the buyer pass-through rate to **0%**. In **Cost and price over time**, the **Buyer price increase** line drops to **$0** throughout, while the **Automaker cost** line follows the same path and still reaches **$419.08**.
-
-
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `data/` | DataWeb exports, `prepare_data.py`, DuckDB database, CSV outputs |
-| `data/finished_ev/` | Finished EV imports and Model Y price events |
-| `analysis/tariff_history/` | `analyze.py`, shares, duty rates, charts |
-| `dashboard/` | Streamlit app, scenario model, tests, shared charts |
+See [instruction.md](instruction.md) for setup, build, and verification steps.
